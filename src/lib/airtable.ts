@@ -198,6 +198,30 @@ export async function fetchColorImages(): Promise<AirtableImage[]> {
   return records.map(mapImageRecord);
 }
 
+/**
+ * Review set for finding color frames hiding among the Selma-to-Montgomery
+ * March shoot (Herron job 167): every job-167 image that has a file and is
+ * NOT yet flagged Color. Color frames stand out against the B&W; an editor
+ * ticks Color on the genuine ones (and ignores duplicates of MHC frames),
+ * and they drop off this list. Internal (gated) page only.
+ */
+export async function fetchHerronColorReviewSet(): Promise<AirtableImage[]> {
+  const params: Record<string, string> = {
+    filterByFormula: `AND(LEFT({Image number},3)='167', NOT({Image file} = BLANK()), NOT({Color}))`,
+    pageSize: '100',
+    'sort[0][field]': 'Image number',
+    'sort[0][direction]': 'asc',
+  };
+  const records: any[] = [];
+  let offset: string | undefined;
+  do {
+    const data = await airtable('/Images', offset ? { ...params, offset } : params);
+    records.push(...(data.records ?? []));
+    offset = data.offset;
+  } while (offset);
+  return records.map(mapImageRecord);
+}
+
 function mapImageRecord(r: any): AirtableImage {
   const attachments = (r.fields['Image file'] ?? []) as any[];
   const firstAttachment = attachments[0];

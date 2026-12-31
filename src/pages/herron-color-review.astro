@@ -1,0 +1,204 @@
+---
+import '../styles/global.css';
+import { fetchHerronColorReviewSet } from '../lib/airtable';
+import type { AirtableImage } from '../lib/airtable';
+
+// Gated: this path is NOT in PUBLIC_PATHS, so the middleware requires a
+// signed-in session. Internal tool for curating the Color flag.
+let items: AirtableImage[] = [];
+let error: string | null = null;
+try {
+  items = await fetchHerronColorReviewSet();
+} catch (e) {
+  error = e instanceof Error ? e.message : 'Could not load the images.';
+}
+
+const caption = (it: AirtableImage): string | null =>
+  it.displayCaption ?? it.caption ?? it.title ?? null;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Herron 167 — color review (internal)</title>
+    <style>
+      .rv-intro-note {
+        font-size: 0.95rem;
+        line-height: 1.5;
+        max-width: 48rem;
+        margin: 0.75rem auto 0;
+        opacity: 0.85;
+      }
+      .rv-count { font-weight: 600; opacity: 1; }
+      .rv-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 0.9rem 0.75rem;
+        margin-top: 1.25rem;
+      }
+      .rv-tile {
+        background: none;
+        border: none;
+        padding: 0;
+        margin: 0;
+        width: 100%;
+        text-align: left;
+        font: inherit;
+        color: inherit;
+        cursor: zoom-in;
+        display: block;
+      }
+      .rv-tile:focus-visible { outline: 2px solid #555; outline-offset: 3px; }
+      .rv-tile-img {
+        position: relative;
+        aspect-ratio: 3 / 2;
+        background: #e9e7e2;
+        overflow: hidden;
+      }
+      .rv-tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .rv-no {
+        display: block;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        font-size: 0.78rem;
+        margin-top: 0.3rem;
+      }
+
+      /* ── Lightbox ───────────────────────────────────────────────── */
+      .rv-lb {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.92);
+        padding: 2.5rem 1rem 4rem;
+      }
+      .rv-lb.open { display: flex; }
+      .rv-lb-img {
+        display: block;
+        max-width: min(1100px, 94vw);
+        max-height: 82vh;
+        width: auto; height: auto;
+        object-fit: contain;
+        box-shadow: 0 2px 50px rgba(0, 0, 0, 0.6);
+      }
+      .rv-lb-cap {
+        position: absolute;
+        left: 0; right: 0; bottom: 1.25rem;
+        text-align: center;
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 0.9rem;
+        padding: 0 1rem;
+      }
+      .rv-lb-cap .n { font-weight: 600; font-variant-numeric: tabular-nums; }
+      .rv-lb-btn {
+        position: absolute;
+        background: none; border: none;
+        color: rgba(255, 255, 255, 0.85);
+        cursor: pointer; line-height: 1;
+        padding: 0.5rem 1rem;
+      }
+      .rv-lb-close { top: 0.75rem; right: 1rem; font-size: 2.2rem; }
+      .rv-lb-nav { top: 50%; transform: translateY(-50%); font-size: 3rem; }
+      .rv-lb-prev { left: 0.25rem; }
+      .rv-lb-next { right: 0.25rem; }
+      .rv-lb-btn:hover { color: #fff; }
+    </style>
+  </head>
+  <body class="exhibit-body">
+    <header class="exhibit-header">
+      <span class="brand-title exhibit-brand">Living Archive</span>
+      <span class="exhibit-sub">Internal · Herron job 167 — color review</span>
+    </header>
+
+    <main class="exhibit-main">
+      <section class="exhibit-intro">
+        <h1 class="exhibit-title">Color review — job 167</h1>
+        <p class="rv-intro-note">
+          Every Selma-to-Montgomery March frame (Herron job 167) that has an image and is <strong>not yet flagged Color</strong> — <span class="rv-count">{items.length}</span> frames.
+          The color ones stand out against the black-and-white. Click any to enlarge and judge whether it's a genuine color frame or a duplicate of a <strong>PP-MHC</strong> image.
+          For the genuine ones, tick <strong>Color</strong> on that record in Airtable (duplicates stay unchecked); they'll drop off this list on the next load.
+        </p>
+      </section>
+
+      {error && <div class="exhibit-notfound"><p>{error}</p></div>}
+
+      {items.length === 0 && !error && (
+        <div class="exhibit-notfound"><p>Nothing left to review — no unflagged job-167 frames.</p></div>
+      )}
+
+      {items.length > 0 && (
+        <div class="rv-grid">
+          {items.map((it) => (
+            <button
+              class="rv-tile"
+              data-src={it.imageFile?.displayUrl}
+              data-no={it.imageNumber}
+              data-cap={caption(it) ?? ''}
+              aria-label={`Enlarge ${it.imageNumber}`}
+            >
+              <div class="rv-tile-img">
+                {it.imageFile && (
+                  <img src={it.imageFile.displayUrl} alt={it.imageNumber} loading="lazy" />
+                )}
+              </div>
+              <span class="rv-no">{it.imageNumber}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </main>
+
+    <footer class="exhibit-footer">
+      <span>Internal review tool · not public</span>
+      <span>© {new Date().getFullYear()} Proximity Partners</span>
+    </footer>
+
+    <!-- Lightbox -->
+    <div id="rv-lb" class="rv-lb" role="dialog" aria-modal="true" aria-label="Enlarged image">
+      <button class="rv-lb-btn rv-lb-close" data-close aria-label="Close">×</button>
+      <button id="rv-lb-prev" class="rv-lb-btn rv-lb-nav rv-lb-prev" aria-label="Previous">‹</button>
+      <img id="rv-lb-img" class="rv-lb-img" src="" alt="" />
+      <button id="rv-lb-next" class="rv-lb-btn rv-lb-nav rv-lb-next" aria-label="Next">›</button>
+      <div id="rv-lb-cap" class="rv-lb-cap"></div>
+    </div>
+
+    <script is:inline>
+      (function () {
+        var tiles = Array.prototype.slice.call(document.querySelectorAll('.rv-tile'));
+        var lb = document.getElementById('rv-lb');
+        var img = document.getElementById('rv-lb-img');
+        var cap = document.getElementById('rv-lb-cap');
+        var idx = -1;
+        function render(i) {
+          var t = tiles[i];
+          if (!t) return;
+          img.src = t.getAttribute('data-src') || '';
+          img.alt = t.getAttribute('data-no') || '';
+          var no = t.getAttribute('data-no') || '';
+          var c = t.getAttribute('data-cap') || '';
+          cap.innerHTML = '<span class="n"></span>' + (c ? ' — <span class="c"></span>' : '');
+          cap.querySelector('.n').textContent = no;
+          if (c) cap.querySelector('.c').textContent = c;
+        }
+        function open(i) { idx = i; render(i); lb.classList.add('open'); document.body.style.overflow = 'hidden'; }
+        function close() { lb.classList.remove('open'); img.src = ''; document.body.style.overflow = ''; idx = -1; }
+        function step(d) { if (idx < 0) return; idx = (idx + d + tiles.length) % tiles.length; render(idx); }
+        tiles.forEach(function (t, i) { t.addEventListener('click', function () { open(i); }); });
+        lb.addEventListener('click', function (e) { if (e.target === lb || e.target.hasAttribute('data-close')) close(); });
+        document.getElementById('rv-lb-prev').addEventListener('click', function (e) { e.stopPropagation(); step(-1); });
+        document.getElementById('rv-lb-next').addEventListener('click', function (e) { e.stopPropagation(); step(1); });
+        document.addEventListener('keydown', function (e) {
+          if (!lb.classList.contains('open')) return;
+          if (e.key === 'Escape') close();
+          else if (e.key === 'ArrowLeft') step(-1);
+          else if (e.key === 'ArrowRight') step(1);
+        });
+      })();
+    </script>
+  </body>
+</html>
