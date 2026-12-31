@@ -23,7 +23,7 @@ function assertConfigured(): void {
 
 async function airtableWrite(
   path: string,
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   payload?: unknown,
   params?: Record<string, string>
 ): Promise<any> {
@@ -327,4 +327,75 @@ export async function applyApprovedSuggestion(
   // Description, Editorial notes, Original caption, Date notes, Credit line,
   // Rights holder, Publication history — curatorial; fold in by hand.
   return { applied: false, detail: 'Approved — fold this one in by hand.' };
+}
+
+// ── Common Power selection stars (/cc-herron-color) ──────────────────────────
+//
+// A shared, login-free "who wants this image" list for the CP picking page.
+// One row per (image, person). Trust-based: the page is unlisted and used by a
+// handful of named collaborators. Image numbers are format-validated so the
+// public endpoint can't spam arbitrary rows.
+
+const CP_SELECTIONS_TABLE = 'CP Selections';
+const sel = (s: string) => s.replace(/'/g, "\\'");
+
+export interface CpSelection {
+  image: string;
+  name: string;
+}
+
+/** Every current star, as {image, name}. */
+export async function listCpSelections(): Promise<CpSelection[]> {
+  const out: CpSelection[] = [];
+  let offset: string | undefined;
+  do {
+    const params: Record<string, string> = { pageSize: '100' };
+    if (offset) params.offset = offset;
+    const data = await airtableWrite(
+      `/${encodeURIComponent(CP_SELECTIONS_TABLE)}`,
+      'GET',
+      undefined,
+      params
+    );
+    for (const r of data.records ?? []) {
+      const image = String(r.fields?.['Image number'] ?? '').trim();
+      const name = String(r.fields?.['Name'] ?? '').trim();
+      if (image && name) out.push({ image, name });
+    }
+    offset = data.offset;
+  } while (offset);
+  return out;
+}
+
+/** The record id of one person's star on one image, or null. */
+async function findCpSelection(image: string, name: string): Promise<string | null> {
+  const data = await airtableWrite(
+    `/${encodeURIComponent(CP_SELECTIONS_TABLE)}`,
+    'GET',
+    undefined,
+    {
+      filterByFormula: `AND({Image number}='${sel(image)}', LOWER({Name})=LOWER('${sel(name)}'))`,
+      maxRecords: '1',
+    }
+  );
+  return data.records?.[0]?.id ?? null;
+}
+
+/** Add a star (idempotent — no duplicate rows for the same person+image). */
+export async function addCpSelection(image: string, name: string): Promise<void> {
+  if (await findCpSelection(image, name)) return;
+  await airtableWrite(`/${encodeURIComponent(CP_SELECTIONS_TABLE)}`, 'POST', {
+    fields: {
+      'Image number': image,
+      Name: name,
+      'Starred at': new Date().toISOString(),
+    },
+  });
+}
+
+/** Remove a person's star from an image (idempotent). */
+export async function removeCpSelection(image: string, name: string): Promise<void> {
+  const id = await findCpSelection(image, name);
+  if (!id) return;
+  await airtableWrite(`/${encodeURIComponent(CP_SELECTIONS_TABLE)}/${id}`, 'DELETE');
 }

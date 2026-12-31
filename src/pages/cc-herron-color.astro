@@ -30,88 +30,108 @@ const caption = (it: AirtableImage): string | null =>
         opacity: 0.85;
       }
       .cc-count { font-weight: 600; opacity: 1; }
-      /* Tiles are buttons that open the lightbox. */
+
+      /* ── Selection toolbar ──────────────────────────────────────── */
+      .cc-bar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1.25rem;
+        margin: 1.25rem 0 0.25rem;
+        padding: 0.6rem 0.9rem;
+        background: rgba(245, 244, 240, 0.96);
+        backdrop-filter: blur(4px);
+        border: 1px solid #e0ddd5;
+        border-radius: 8px;
+        font-size: 0.9rem;
+      }
+      .cc-bar-who { display: flex; align-items: center; gap: 0.4rem; }
+      .cc-bar-who b { font-weight: 600; }
+      .cc-link {
+        background: none; border: none; padding: 0;
+        color: #7a5c2e; cursor: pointer; font: inherit; text-decoration: underline;
+      }
+      .cc-bar-spacer { flex: 1 1 auto; }
+      .cc-bar-stat { font-variant-numeric: tabular-nums; opacity: 0.85; }
+      .cc-bar-filter { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+
+      /* ── Cells ──────────────────────────────────────────────────── */
+      .cc-cell { display: block; }
+      body.only-selected .cc-cell:not(.selected) { display: none; }
+
       .cc-tile {
-        background: none;
-        border: none;
-        padding: 0;
-        margin: 0;
-        width: 100%;
-        text-align: left;
-        font: inherit;
-        color: inherit;
-        cursor: zoom-in;
-        display: block;
+        background: none; border: none; padding: 0; margin: 0;
+        width: 100%; text-align: left; font: inherit; color: inherit;
+        cursor: zoom-in; display: block;
       }
       .cc-tile:focus-visible { outline: 2px solid #555; outline-offset: 3px; }
       .cc-tile-img { position: relative; }
-      /* Lo-res display + a light standing watermark: these are unreleased
-         color frames shared for selection, not for distribution. */
       .cc-wm::after {
         content: 'A LIVING ARCHIVE · FOR SELECTION';
-        position: absolute;
-        left: 0; right: 0; bottom: 0;
+        position: absolute; left: 0; right: 0; bottom: 0;
         padding: 0.35rem 0.5rem;
-        font-size: 0.6rem;
-        letter-spacing: 0.08em;
+        font-size: 0.6rem; letter-spacing: 0.08em;
         color: rgba(255, 255, 255, 0.82);
         background: linear-gradient(to top, rgba(0,0,0,0.5), rgba(0,0,0,0));
         pointer-events: none;
       }
-      .cc-no {
-        display: inline-block;
-        font-variant-numeric: tabular-nums;
-        font-weight: 600;
-        font-size: 0.82rem;
-        margin-top: 0.4rem;
+
+      .cc-meta { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
+      .cc-star {
+        background: none; border: none; padding: 0; cursor: pointer;
+        font-size: 1.15rem; line-height: 1; color: #b9b3a5;
+        transition: transform 0.08s ease;
       }
+      .cc-star:hover { transform: scale(1.15); }
+      .cc-star.on { color: #e3a008; }
+      .cc-star:focus-visible { outline: 2px solid #555; outline-offset: 2px; border-radius: 3px; }
+      .cc-no {
+        font-variant-numeric: tabular-nums; font-weight: 600; font-size: 0.82rem;
+      }
+      .cc-names {
+        font-size: 0.78rem; line-height: 1.35; margin-top: 0.1rem;
+        color: #6a6456; min-height: 1em;
+      }
+      .cc-names .me { font-weight: 600; color: #8a6a1e; }
       .cc-caption {
-        font-size: 0.82rem;
-        line-height: 1.4;
-        opacity: 0.85;
-        margin-top: 0.15rem;
+        font-size: 0.82rem; line-height: 1.4; opacity: 0.85; margin-top: 0.15rem;
       }
 
       /* ── Lightbox ───────────────────────────────────────────────── */
       .cc-lb {
-        position: fixed;
-        inset: 0;
-        z-index: 100;
-        display: none;
-        align-items: center;
-        justify-content: center;
-        background: rgba(0, 0, 0, 0.92);
-        padding: 2.5rem 1rem 4rem;
+        position: fixed; inset: 0; z-index: 100; display: none;
+        align-items: center; justify-content: center;
+        background: rgba(0, 0, 0, 0.92); padding: 2.5rem 1rem 5rem;
       }
       .cc-lb.open { display: flex; }
-      .cc-lb-figure { position: relative; margin: 0; max-width: min(1000px, 94vw); }
+      /* pointer-events:none so the centered image never covers the footer
+         controls; a click on the image area falls through to the backdrop
+         (which closes the lightbox), exactly like clicking the dark margin. */
+      .cc-lb-figure { position: relative; margin: 0; max-width: min(1000px, 94vw); pointer-events: none; }
       .cc-lb-figure.cc-wm::after { font-size: 0.7rem; padding: 0.5rem 0.65rem; }
       .cc-lb-img {
-        display: block;
-        max-width: min(1000px, 94vw);
-        max-height: 82vh;
-        width: auto;
-        height: auto;
-        object-fit: contain;
+        display: block; max-width: min(1000px, 94vw); max-height: 72vh;
+        width: auto; height: auto; object-fit: contain;
         box-shadow: 0 2px 50px rgba(0, 0, 0, 0.6);
       }
-      .cc-lb-cap {
-        position: absolute;
-        left: 0; right: 0; bottom: 1.25rem;
-        text-align: center;
-        color: rgba(255, 255, 255, 0.92);
-        font-size: 0.9rem;
-        padding: 0 1rem;
+      .cc-lb-foot {
+        position: absolute; left: 0; right: 0; bottom: 1.1rem; z-index: 5;
+        display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+        color: rgba(255, 255, 255, 0.92); padding: 0 1rem; text-align: center;
       }
-      .cc-lb-cap .n { font-weight: 600; font-variant-numeric: tabular-nums; }
+      .cc-lb-foot .n { font-weight: 600; font-variant-numeric: tabular-nums; }
+      .cc-lb-star {
+        background: none; border: 1px solid rgba(255,255,255,0.5); border-radius: 999px;
+        color: #fff; cursor: pointer; font-size: 0.85rem; padding: 0.35rem 0.9rem;
+      }
+      .cc-lb-star.on { background: #e3a008; border-color: #e3a008; color: #1a1300; font-weight: 600; }
+      .cc-lb-names { font-size: 0.82rem; color: rgba(255,255,255,0.8); }
       .cc-lb-btn {
-        position: absolute;
-        background: none;
-        border: none;
-        color: rgba(255, 255, 255, 0.85);
-        cursor: pointer;
-        line-height: 1;
-        padding: 0.5rem 1rem;
+        position: absolute; background: none; border: none;
+        color: rgba(255, 255, 255, 0.85); cursor: pointer; line-height: 1; padding: 0.5rem 1rem;
       }
       .cc-lb-close { top: 0.75rem; right: 1rem; font-size: 2.2rem; }
       .cc-lb-nav { top: 50%; transform: translateY(-50%); font-size: 3rem; }
@@ -135,32 +155,49 @@ const caption = (it: AirtableImage): string | null =>
         <p class="exhibit-tagline">Matt Herron's color photographs of the Selma-to-Montgomery March and Mississippi, 1963–1965</p>
         <p class="cc-intro-note">
           A working gallery for selecting images for the Common Power exhibit in Selma.
-          <strong>Click any image for a larger view.</strong> Browse the <span class="cc-count">{items.length}</span> color frames and note the number beneath any you'd like to include.
-          These are low-resolution files for review only; final exhibition prints come from the high-resolution masters.
+          <strong>Click an image to enlarge; tap the star to add it to the group's shortlist.</strong>
+          Everyone's picks are shared here, so all of you see the same stars. The <span class="cc-count">{items.length}</span> color frames are low-resolution for review only; final prints come from the high-resolution masters.
         </p>
       </section>
 
       {error && <div class="exhibit-notfound"><p>{error}</p></div>}
 
       {items.length > 0 && (
+        <div class="cc-bar">
+          <span class="cc-bar-who" id="cc-who"></span>
+          <span class="cc-bar-spacer"></span>
+          <span class="cc-bar-stat" id="cc-stat">0 images selected</span>
+          <label class="cc-bar-filter">
+            <input type="checkbox" id="cc-only" /> Show only selected
+          </label>
+        </div>
+      )}
+
+      {items.length > 0 && (
         <section class="exhibit-grid-section">
           <div class="exhibit-grid">
             {items.map((it) => (
-              <button
-                class="exhibit-tile cc-tile"
-                data-src={it.imageFile?.displayUrl}
-                data-no={it.imageNumber}
-                data-cap={caption(it) ?? ''}
-                aria-label={`Enlarge ${it.imageNumber}`}
-              >
-                <div class="exhibit-tile-img cc-tile-img cc-wm">
-                  {it.imageFile && (
-                    <img src={it.imageFile.displayUrl} alt={caption(it) ?? it.imageNumber} loading="lazy" />
-                  )}
+              <div class="cc-cell" data-no={it.imageNumber}>
+                <button
+                  class="cc-tile"
+                  data-src={it.imageFile?.displayUrl}
+                  data-no={it.imageNumber}
+                  data-cap={caption(it) ?? ''}
+                  aria-label={`Enlarge ${it.imageNumber}`}
+                >
+                  <div class="exhibit-tile-img cc-tile-img cc-wm">
+                    {it.imageFile && (
+                      <img src={it.imageFile.displayUrl} alt={caption(it) ?? it.imageNumber} loading="lazy" />
+                    )}
+                  </div>
+                </button>
+                <div class="cc-meta">
+                  <button class="cc-star" data-no={it.imageNumber} aria-pressed="false" aria-label={`Select ${it.imageNumber}`} title="Add to shortlist">☆</button>
+                  <span class="cc-no">{it.imageNumber}</span>
                 </div>
-                <span class="cc-no">{it.imageNumber}</span>
+                <div class="cc-names" data-no={it.imageNumber}></div>
                 {caption(it) && <div class="cc-caption">{caption(it)}</div>}
-              </button>
+              </div>
             ))}
           </div>
         </section>
@@ -180,58 +217,171 @@ const caption = (it: AirtableImage): string | null =>
         <img id="cc-lb-img" class="cc-lb-img" src="" alt="" />
       </figure>
       <button id="cc-lb-next" class="cc-lb-btn cc-lb-nav cc-lb-next" aria-label="Next">›</button>
-      <div id="cc-lb-cap" class="cc-lb-cap"></div>
+      <div class="cc-lb-foot">
+        <div><span class="n" id="cc-lb-no"></span></div>
+        <button id="cc-lb-star" class="cc-lb-star">☆ Add to shortlist</button>
+        <div class="cc-lb-names" id="cc-lb-names"></div>
+      </div>
     </div>
 
     <script is:inline>
       (function () {
+        var cells = Array.prototype.slice.call(document.querySelectorAll('.cc-cell'));
         var tiles = Array.prototype.slice.call(document.querySelectorAll('.cc-tile'));
+        var sel = {};          // image number -> [names]
+        var myName = '';
+        try { myName = localStorage.getItem('cc_name') || ''; } catch (e) {}
+
+        var who = document.getElementById('cc-who');
+        var stat = document.getElementById('cc-stat');
+        var only = document.getElementById('cc-only');
+
+        function eqName(a, b) { return a.toLowerCase() === b.toLowerCase(); }
+        function mineName(n) { return !!myName && eqName(n, myName); }
+        function mine(names) { return !!myName && names.some(mineName); }
+        function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+        function namesHtml(names) {
+          return names.map(function (n) {
+            return mineName(n) ? '<span class="me">' + esc(n) + '</span>' : esc(n);
+          }).join(' · ');
+        }
+
+        function renderWho() {
+          if (myName) {
+            who.innerHTML = 'Selecting as <b></b> · <button class="cc-link" id="cc-change">change</button>';
+            who.querySelector('b').textContent = myName;
+          } else {
+            who.innerHTML = '<button class="cc-link" id="cc-setname">Enter your name to start selecting</button>';
+          }
+          var set = document.getElementById('cc-setname');
+          var ch = document.getElementById('cc-change');
+          if (set) set.addEventListener('click', askName);
+          if (ch) ch.addEventListener('click', askName);
+        }
+
+        function askName() {
+          var v = window.prompt('Your first name (so the group sees who picked what):', myName || '');
+          if (v && v.trim()) {
+            myName = v.trim().slice(0, 60);
+            try { localStorage.setItem('cc_name', myName); } catch (e) {}
+            renderWho();
+            renderAll();
+          }
+        }
+
+        function renderCell(cell) {
+          var no = cell.getAttribute('data-no');
+          var names = sel[no] || [];
+          var star = cell.querySelector('.cc-star');
+          var namesEl = cell.querySelector('.cc-names');
+          var on = mine(names);
+          star.textContent = on ? '★' : '☆';
+          star.classList.toggle('on', !!on);
+          star.setAttribute('aria-pressed', on ? 'true' : 'false');
+          namesEl.innerHTML = namesHtml(names);
+          cell.classList.toggle('selected', names.length > 0);
+        }
+
+        function renderStat() {
+          var n = 0;
+          for (var k in sel) { if (sel[k] && sel[k].length) n++; }
+          stat.textContent = n + (n === 1 ? ' image selected' : ' images selected');
+        }
+
+        function renderAll() {
+          cells.forEach(renderCell);
+          renderStat();
+          if (lbNo) renderLb();
+        }
+
+        function toggle(no) {
+          if (!myName) { askName(); if (!myName) return; }
+          var names = sel[no] || (sel[no] = []);
+          var on = !mine(names);
+          if (on) names.push(myName);
+          else sel[no] = names.filter(function (n) { return !eqName(n, myName); });
+          renderAll();
+          fetch('/api/cc-select', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: no, name: myName, on: on })
+          }).then(function (r) {
+            if (!r.ok) throw new Error('bad');
+          }).catch(function () {
+            refresh().then(function () { window.alert('Could not save that — please try again.'); });
+          });
+        }
+
+        function refresh() {
+          return fetch('/api/cc-select', { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              sel = {};
+              (d.selections || []).forEach(function (s) {
+                (sel[s.image] || (sel[s.image] = [])).push(s.name);
+              });
+              renderAll();
+            })
+            .catch(function () {});
+        }
+
+        cells.forEach(function (cell) {
+          cell.querySelector('.cc-star').addEventListener('click', function (e) {
+            e.preventDefault();
+            toggle(cell.getAttribute('data-no'));
+          });
+        });
+
+        only.addEventListener('change', function () {
+          document.body.classList.toggle('only-selected', only.checked);
+        });
+
+        // ── Lightbox ──────────────────────────────────────────────
         var lb = document.getElementById('cc-lb');
-        var img = document.getElementById('cc-lb-img');
-        var cap = document.getElementById('cc-lb-cap');
+        var lbImg = document.getElementById('cc-lb-img');
+        var lbNoEl = document.getElementById('cc-lb-no');
+        var lbStar = document.getElementById('cc-lb-star');
+        var lbNames = document.getElementById('cc-lb-names');
         var idx = -1;
-        function render(i) {
-          var t = tiles[i];
-          if (!t) return;
-          img.src = t.getAttribute('data-src') || '';
-          img.alt = t.getAttribute('data-no') || '';
-          var no = t.getAttribute('data-no') || '';
-          var c = t.getAttribute('data-cap') || '';
-          cap.innerHTML = '<span class="n"></span>' + (c ? ' — <span class="c"></span>' : '');
-          cap.querySelector('.n').textContent = no;
-          if (c) cap.querySelector('.c').textContent = c;
-        }
-        function open(i) {
-          idx = i;
-          render(i);
-          lb.classList.add('open');
-          document.body.style.overflow = 'hidden';
-        }
-        function close() {
-          lb.classList.remove('open');
-          img.src = '';
-          document.body.style.overflow = '';
-          idx = -1;
-        }
-        function step(d) {
+        var lbNo = '';
+
+        function renderLb() {
           if (idx < 0) return;
-          idx = (idx + d + tiles.length) % tiles.length;
-          render(idx);
+          var names = sel[lbNo] || [];
+          var on = mine(names);
+          lbStar.textContent = on ? '★ On the shortlist' : '☆ Add to shortlist';
+          lbStar.classList.toggle('on', !!on);
+          lbNames.innerHTML = names.length ? ('Picked by ' + namesHtml(names)) : '';
         }
-        tiles.forEach(function (t, i) {
-          t.addEventListener('click', function () { open(i); });
-        });
-        lb.addEventListener('click', function (e) {
-          if (e.target === lb || e.target.hasAttribute('data-close')) close();
-        });
+        function showLb(i) {
+          idx = i;
+          var t = tiles[i];
+          lbNo = t.getAttribute('data-no');
+          lbImg.src = t.getAttribute('data-src') || '';
+          lbImg.alt = lbNo;
+          lbNoEl.textContent = lbNo;
+          renderLb();
+        }
+        function openLb(i) { showLb(i); lb.classList.add('open'); document.body.style.overflow = 'hidden'; }
+        function closeLb() { lb.classList.remove('open'); lbImg.src = ''; document.body.style.overflow = ''; idx = -1; lbNo = ''; }
+        function step(d) { if (idx < 0) return; showLb((idx + d + tiles.length) % tiles.length); }
+
+        tiles.forEach(function (t, i) { t.addEventListener('click', function () { openLb(i); }); });
+        lb.addEventListener('click', function (e) { if (e.target === lb) closeLb(); });
+        document.querySelector('.cc-lb-close').addEventListener('click', closeLb);
         document.getElementById('cc-lb-prev').addEventListener('click', function (e) { e.stopPropagation(); step(-1); });
         document.getElementById('cc-lb-next').addEventListener('click', function (e) { e.stopPropagation(); step(1); });
+        lbStar.addEventListener('click', function (e) { e.stopPropagation(); if (lbNo) toggle(lbNo); });
         document.addEventListener('keydown', function (e) {
           if (!lb.classList.contains('open')) return;
-          if (e.key === 'Escape') close();
+          if (e.key === 'Escape') closeLb();
           else if (e.key === 'ArrowLeft') step(-1);
           else if (e.key === 'ArrowRight') step(1);
         });
+
+        renderWho();
+        renderAll();
+        refresh();
       })();
     </script>
   </body>

@@ -18,6 +18,8 @@ const PUBLIC_PATHS = new Set([
   '/api/auth/signout',
   // Public exhibit contribution endpoint (museum visitors have no accounts).
   '/api/exhibit-suggest',
+  // Shared selection stars for the Common Power picking page (no accounts).
+  '/api/cc-select',
 ]);
 
 function isPublic(pathname: string): boolean {
