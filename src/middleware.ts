@@ -27,6 +27,9 @@ function isPublic(pathname: string): boolean {
   // archive stays invite-only. These pages carry noindex, so "public" here
   // means reachable-by-URL, not broadly discoverable.
   if (pathname === '/jackson26' || pathname.startsWith('/jackson26/')) return true;
+  // Common Power color-selection page: an unlisted (noindex) lo-res gallery of
+  // Matt Herron's color frames, so a partner can pick images without an account.
+  if (pathname === '/cc-herron-color') return true;
   // Static assets served by Netlify normally skip middleware, but guard anyway.
   return (
     pathname.startsWith('/_astro/') ||

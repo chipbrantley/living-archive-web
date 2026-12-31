@@ -1,0 +1,106 @@
+---
+import '../styles/global.css';
+import { fetchColorImages } from '../lib/airtable';
+import type { AirtableImage } from '../lib/airtable';
+
+let items: AirtableImage[] = [];
+let error: string | null = null;
+try {
+  items = await fetchColorImages();
+} catch (e) {
+  error = e instanceof Error ? e.message : 'Could not load the images.';
+}
+
+const caption = (it: AirtableImage): string | null =>
+  it.displayCaption ?? it.caption ?? it.title ?? null;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Herron Color — Selection · A Living Archive</title>
+    <style>
+      .cc-intro-note {
+        font-size: 0.95rem;
+        line-height: 1.5;
+        max-width: 48rem;
+        margin: 0.75rem auto 0;
+        opacity: 0.85;
+      }
+      .cc-count { font-weight: 600; opacity: 1; }
+      .cc-tile-img { position: relative; }
+      /* Lo-res display + a light standing watermark: these are unreleased
+         color frames shared for selection, not for distribution. */
+      .cc-tile-img::after {
+        content: 'A LIVING ARCHIVE · FOR SELECTION';
+        position: absolute;
+        left: 0; right: 0; bottom: 0;
+        padding: 0.35rem 0.5rem;
+        font-size: 0.6rem;
+        letter-spacing: 0.08em;
+        color: rgba(255, 255, 255, 0.82);
+        background: linear-gradient(to top, rgba(0,0,0,0.5), rgba(0,0,0,0));
+        pointer-events: none;
+      }
+      .cc-no {
+        display: inline-block;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        font-size: 0.82rem;
+        margin-top: 0.4rem;
+      }
+      .cc-caption {
+        font-size: 0.82rem;
+        line-height: 1.4;
+        opacity: 0.85;
+        margin-top: 0.15rem;
+      }
+      .cc-tile { display: block; }
+    </style>
+  </head>
+  <body class="exhibit-body">
+    <header class="exhibit-header">
+      <span class="brand-title exhibit-brand">Living Archive</span>
+      <span class="exhibit-sub">Matt Herron · Color — selection gallery</span>
+    </header>
+
+    <main class="exhibit-main">
+      <section class="exhibit-intro">
+        <h1 class="exhibit-title">Herron in Color</h1>
+        <p class="exhibit-tagline">Matt Herron's color photographs of the Selma-to-Montgomery March and Mississippi, 1963–1965</p>
+        <p class="cc-intro-note">
+          A working gallery for selecting images for the Common Power exhibit in Selma.
+          Browse the <span class="cc-count">{items.length}</span> color frames below and note the number beneath any image you'd like to include.
+          These are low-resolution files for review only; final exhibition prints come from the high-resolution masters.
+        </p>
+      </section>
+
+      {error && <div class="exhibit-notfound"><p>{error}</p></div>}
+
+      {items.length > 0 && (
+        <section class="exhibit-grid-section">
+          <div class="exhibit-grid">
+            {items.map((it) => (
+              <div class="exhibit-tile cc-tile">
+                <div class="exhibit-tile-img cc-tile-img">
+                  {it.imageFile && (
+                    <img src={it.imageFile.displayUrl} alt={caption(it) ?? it.imageNumber} loading="lazy" />
+                  )}
+                </div>
+                <span class="cc-no">{it.imageNumber}</span>
+                {caption(it) && <div class="cc-caption">{caption(it)}</div>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
+
+    <footer class="exhibit-footer">
+      <span>Matt Herron · Color — selection gallery for Common Power</span>
+      <span>© {new Date().getFullYear()} Proximity Partners · <a href="mailto:chip@proximitypartnership.com">Contact</a></span>
+    </footer>
+  </body>
+</html>

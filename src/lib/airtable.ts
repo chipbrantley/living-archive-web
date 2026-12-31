@@ -174,6 +174,30 @@ export async function fetchImagesWithFiles(): Promise<AirtableImage[]> {
   return records.map(mapImageRecord);
 }
 
+/**
+ * All color Matt Herron images — the ones flagged with the "Color" checkbox —
+ * that have a display file, sorted by Image number ascending. Powers the
+ * Common Power color-selection page (/cc-herron-color). The checkbox is the
+ * curated source of truth: the ~100 PP-MHC frames are seeded true, plus any
+ * 167-numbered color frames an editor confirms are genuine (not duplicates).
+ */
+export async function fetchColorImages(): Promise<AirtableImage[]> {
+  const params: Record<string, string> = {
+    filterByFormula: `AND({Color}, NOT({Image file} = BLANK()))`,
+    pageSize: '100',
+    'sort[0][field]': 'Image number',
+    'sort[0][direction]': 'asc',
+  };
+  const records: any[] = [];
+  let offset: string | undefined;
+  do {
+    const data = await airtable('/Images', offset ? { ...params, offset } : params);
+    records.push(...(data.records ?? []));
+    offset = data.offset;
+  } while (offset);
+  return records.map(mapImageRecord);
+}
+
 function mapImageRecord(r: any): AirtableImage {
   const attachments = (r.fields['Image file'] ?? []) as any[];
   const firstAttachment = attachments[0];
