@@ -30,10 +30,24 @@ const caption = (it: AirtableImage): string | null =>
         opacity: 0.85;
       }
       .cc-count { font-weight: 600; opacity: 1; }
+      /* Tiles are buttons that open the lightbox. */
+      .cc-tile {
+        background: none;
+        border: none;
+        padding: 0;
+        margin: 0;
+        width: 100%;
+        text-align: left;
+        font: inherit;
+        color: inherit;
+        cursor: zoom-in;
+        display: block;
+      }
+      .cc-tile:focus-visible { outline: 2px solid #555; outline-offset: 3px; }
       .cc-tile-img { position: relative; }
       /* Lo-res display + a light standing watermark: these are unreleased
          color frames shared for selection, not for distribution. */
-      .cc-tile-img::after {
+      .cc-wm::after {
         content: 'A LIVING ARCHIVE · FOR SELECTION';
         position: absolute;
         left: 0; right: 0; bottom: 0;
@@ -57,7 +71,56 @@ const caption = (it: AirtableImage): string | null =>
         opacity: 0.85;
         margin-top: 0.15rem;
       }
-      .cc-tile { display: block; }
+
+      /* ── Lightbox ───────────────────────────────────────────────── */
+      .cc-lb {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.92);
+        padding: 2.5rem 1rem 4rem;
+      }
+      .cc-lb.open { display: flex; }
+      .cc-lb-figure { position: relative; margin: 0; max-width: min(1000px, 94vw); }
+      .cc-lb-figure.cc-wm::after { font-size: 0.7rem; padding: 0.5rem 0.65rem; }
+      .cc-lb-img {
+        display: block;
+        max-width: min(1000px, 94vw);
+        max-height: 82vh;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        box-shadow: 0 2px 50px rgba(0, 0, 0, 0.6);
+      }
+      .cc-lb-cap {
+        position: absolute;
+        left: 0; right: 0; bottom: 1.25rem;
+        text-align: center;
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 0.9rem;
+        padding: 0 1rem;
+      }
+      .cc-lb-cap .n { font-weight: 600; font-variant-numeric: tabular-nums; }
+      .cc-lb-btn {
+        position: absolute;
+        background: none;
+        border: none;
+        color: rgba(255, 255, 255, 0.85);
+        cursor: pointer;
+        line-height: 1;
+        padding: 0.5rem 1rem;
+      }
+      .cc-lb-close { top: 0.75rem; right: 1rem; font-size: 2.2rem; }
+      .cc-lb-nav { top: 50%; transform: translateY(-50%); font-size: 3rem; }
+      .cc-lb-prev { left: 0.25rem; }
+      .cc-lb-next { right: 0.25rem; }
+      .cc-lb-btn:hover { color: #fff; }
+      @media (max-width: 640px) {
+        .cc-lb-nav { font-size: 2.2rem; padding: 0.5rem 0.6rem; }
+      }
     </style>
   </head>
   <body class="exhibit-body">
@@ -72,7 +135,7 @@ const caption = (it: AirtableImage): string | null =>
         <p class="exhibit-tagline">Matt Herron's color photographs of the Selma-to-Montgomery March and Mississippi, 1963–1965</p>
         <p class="cc-intro-note">
           A working gallery for selecting images for the Common Power exhibit in Selma.
-          Browse the <span class="cc-count">{items.length}</span> color frames below and note the number beneath any image you'd like to include.
+          <strong>Click any image for a larger view.</strong> Browse the <span class="cc-count">{items.length}</span> color frames and note the number beneath any you'd like to include.
           These are low-resolution files for review only; final exhibition prints come from the high-resolution masters.
         </p>
       </section>
@@ -83,15 +146,21 @@ const caption = (it: AirtableImage): string | null =>
         <section class="exhibit-grid-section">
           <div class="exhibit-grid">
             {items.map((it) => (
-              <div class="exhibit-tile cc-tile">
-                <div class="exhibit-tile-img cc-tile-img">
+              <button
+                class="exhibit-tile cc-tile"
+                data-src={it.imageFile?.displayUrl}
+                data-no={it.imageNumber}
+                data-cap={caption(it) ?? ''}
+                aria-label={`Enlarge ${it.imageNumber}`}
+              >
+                <div class="exhibit-tile-img cc-tile-img cc-wm">
                   {it.imageFile && (
                     <img src={it.imageFile.displayUrl} alt={caption(it) ?? it.imageNumber} loading="lazy" />
                   )}
                 </div>
                 <span class="cc-no">{it.imageNumber}</span>
                 {caption(it) && <div class="cc-caption">{caption(it)}</div>}
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -102,5 +171,68 @@ const caption = (it: AirtableImage): string | null =>
       <span>Matt Herron · Color — selection gallery for Common Power</span>
       <span>© {new Date().getFullYear()} Proximity Partners · <a href="mailto:chip@proximitypartnership.com">Contact</a></span>
     </footer>
+
+    <!-- Lightbox -->
+    <div id="cc-lb" class="cc-lb" role="dialog" aria-modal="true" aria-label="Enlarged image">
+      <button class="cc-lb-btn cc-lb-close" data-close aria-label="Close">×</button>
+      <button id="cc-lb-prev" class="cc-lb-btn cc-lb-nav cc-lb-prev" aria-label="Previous">‹</button>
+      <figure class="cc-lb-figure cc-wm">
+        <img id="cc-lb-img" class="cc-lb-img" src="" alt="" />
+      </figure>
+      <button id="cc-lb-next" class="cc-lb-btn cc-lb-nav cc-lb-next" aria-label="Next">›</button>
+      <div id="cc-lb-cap" class="cc-lb-cap"></div>
+    </div>
+
+    <script is:inline>
+      (function () {
+        var tiles = Array.prototype.slice.call(document.querySelectorAll('.cc-tile'));
+        var lb = document.getElementById('cc-lb');
+        var img = document.getElementById('cc-lb-img');
+        var cap = document.getElementById('cc-lb-cap');
+        var idx = -1;
+        function render(i) {
+          var t = tiles[i];
+          if (!t) return;
+          img.src = t.getAttribute('data-src') || '';
+          img.alt = t.getAttribute('data-no') || '';
+          var no = t.getAttribute('data-no') || '';
+          var c = t.getAttribute('data-cap') || '';
+          cap.innerHTML = '<span class="n"></span>' + (c ? ' — <span class="c"></span>' : '');
+          cap.querySelector('.n').textContent = no;
+          if (c) cap.querySelector('.c').textContent = c;
+        }
+        function open(i) {
+          idx = i;
+          render(i);
+          lb.classList.add('open');
+          document.body.style.overflow = 'hidden';
+        }
+        function close() {
+          lb.classList.remove('open');
+          img.src = '';
+          document.body.style.overflow = '';
+          idx = -1;
+        }
+        function step(d) {
+          if (idx < 0) return;
+          idx = (idx + d + tiles.length) % tiles.length;
+          render(idx);
+        }
+        tiles.forEach(function (t, i) {
+          t.addEventListener('click', function () { open(i); });
+        });
+        lb.addEventListener('click', function (e) {
+          if (e.target === lb || e.target.hasAttribute('data-close')) close();
+        });
+        document.getElementById('cc-lb-prev').addEventListener('click', function (e) { e.stopPropagation(); step(-1); });
+        document.getElementById('cc-lb-next').addEventListener('click', function (e) { e.stopPropagation(); step(1); });
+        document.addEventListener('keydown', function (e) {
+          if (!lb.classList.contains('open')) return;
+          if (e.key === 'Escape') close();
+          else if (e.key === 'ArrowLeft') step(-1);
+          else if (e.key === 'ArrowRight') step(1);
+        });
+      })();
+    </script>
   </body>
 </html>
