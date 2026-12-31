@@ -33,7 +33,7 @@ const PROOF_POSITIVE: Exhibit = {
   tagline:
     'Work by five photographers who documented the Civil Rights Movement in Mississippi between 1963 and 1966',
   start: '2026-10-26',
-  end: '2026-12-31',
+  end: '2027-03-15',
   itemCount: 51,
   blurb: `Proof Positive is the first Living Archive exhibit in Mississippi, featuring Bob Fitch, Matt Herron, Jim Marshall, Jim Peppler, and Tamio Wakayama. Most of these images have never been printed or publicly seen.
 
