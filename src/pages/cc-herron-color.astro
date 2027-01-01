@@ -56,11 +56,16 @@ const caption = (it: AirtableImage): string | null =>
       }
       .cc-bar-spacer { flex: 1 1 auto; }
       .cc-bar-stat { font-variant-numeric: tabular-nums; opacity: 0.85; }
-      .cc-bar-filter { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+      .cc-bar-ctrl { display: inline-flex; align-items: center; gap: 0.35rem; }
+      .cc-bar-ctrl select { font: inherit; padding: 0.12rem 0.3rem; border: 1px solid #d5d1c6; border-radius: 5px; background: #fff; }
 
       /* ── Cells ──────────────────────────────────────────────────── */
       .cc-cell { display: block; }
-      body.only-selected .cc-cell:not(.selected) { display: none; }
+      .cc-badge {
+        font-size: 0.68rem; font-weight: 600; line-height: 1;
+        color: #7a5c2e; background: #efe7d5;
+        border-radius: 999px; padding: 0.12rem 0.42rem;
+      }
 
       .cc-tile {
         background: none; border: none; padding: 0; margin: 0;
@@ -166,9 +171,20 @@ const caption = (it: AirtableImage): string | null =>
         <div class="cc-bar">
           <span class="cc-bar-who" id="cc-who"></span>
           <span class="cc-bar-spacer"></span>
-          <span class="cc-bar-stat" id="cc-stat">0 images selected</span>
-          <label class="cc-bar-filter">
-            <input type="checkbox" id="cc-only" /> Show only selected
+          <span class="cc-bar-stat" id="cc-stat">No picks yet</span>
+          <label class="cc-bar-ctrl">Sort
+            <select id="cc-sort">
+              <option value="number">Image order</option>
+              <option value="count">Most picks first</option>
+            </select>
+          </label>
+          <label class="cc-bar-ctrl">Show
+            <select id="cc-show">
+              <option value="0">All images</option>
+              <option value="1">Picked (1+)</option>
+              <option value="2">Picked by 2+</option>
+              <option value="3">Picked by 3+</option>
+            </select>
           </label>
         </div>
       )}
@@ -194,6 +210,7 @@ const caption = (it: AirtableImage): string | null =>
                 <div class="cc-meta">
                   <button class="cc-star" data-no={it.imageNumber} aria-pressed="false" aria-label={`Select ${it.imageNumber}`} title="Add to shortlist">☆</button>
                   <span class="cc-no">{it.imageNumber}</span>
+                  <span class="cc-badge" data-no={it.imageNumber} style="display:none"></span>
                 </div>
                 <div class="cc-names" data-no={it.imageNumber}></div>
                 {caption(it) && <div class="cc-caption">{caption(it)}</div>}
@@ -228,13 +245,18 @@ const caption = (it: AirtableImage): string | null =>
       (function () {
         var cells = Array.prototype.slice.call(document.querySelectorAll('.cc-cell'));
         var tiles = Array.prototype.slice.call(document.querySelectorAll('.cc-tile'));
+        var grid = document.querySelector('.exhibit-grid');
+        var origCells = cells.slice();   // original (image-number) order
         var sel = {};          // image number -> [names]
         var myName = '';
         try { myName = localStorage.getItem('cc_name') || ''; } catch (e) {}
+        var sortMode = 'number';
+        var filterMin = 0;
 
         var who = document.getElementById('cc-who');
         var stat = document.getElementById('cc-stat');
-        var only = document.getElementById('cc-only');
+        var sortSel = document.getElementById('cc-sort');
+        var showSel = document.getElementById('cc-show');
 
         function eqName(a, b) { return a.toLowerCase() === b.toLowerCase(); }
         function mineName(n) { return !!myName && eqName(n, myName); }
@@ -272,20 +294,50 @@ const caption = (it: AirtableImage): string | null =>
         function renderCell(cell) {
           var no = cell.getAttribute('data-no');
           var names = sel[no] || [];
+          var count = names.length;
           var star = cell.querySelector('.cc-star');
           var namesEl = cell.querySelector('.cc-names');
+          var badge = cell.querySelector('.cc-badge');
           var on = mine(names);
           star.textContent = on ? '★' : '☆';
           star.classList.toggle('on', !!on);
           star.setAttribute('aria-pressed', on ? 'true' : 'false');
           namesEl.innerHTML = namesHtml(names);
-          cell.classList.toggle('selected', names.length > 0);
+          if (count > 0) { badge.textContent = '★ ' + count; badge.style.display = ''; }
+          else { badge.style.display = 'none'; }
+          cell.classList.toggle('selected', count > 0);
+          cell.style.display = count >= filterMin ? '' : 'none';
         }
 
         function renderStat() {
-          var n = 0;
-          for (var k in sel) { if (sel[k] && sel[k].length) n++; }
-          stat.textContent = n + (n === 1 ? ' image selected' : ' images selected');
+          var n1 = 0, n2 = 0, n3 = 0;
+          for (var k in sel) {
+            var c = sel[k] ? sel[k].length : 0;
+            if (c >= 1) n1++;
+            if (c >= 2) n2++;
+            if (c >= 3) n3++;
+          }
+          if (!n1) { stat.textContent = 'No picks yet'; return; }
+          var parts = [n1 + ' picked'];
+          if (n2) parts.push(n2 + ' by 2+');
+          if (n3) parts.push(n3 + ' by 3+');
+          stat.textContent = parts.join(' · ');
+        }
+
+        // Reorder the grid by pick-count (desc), keeping image order as the
+        // tiebreak. Called on sort change and after a refresh — not on every
+        // click, so a star you add doesn't make the tile jump under you.
+        function applySort() {
+          if (sortMode === 'count') {
+            origCells.slice().sort(function (a, b) {
+              var ca = (sel[a.getAttribute('data-no')] || []).length;
+              var cb = (sel[b.getAttribute('data-no')] || []).length;
+              if (cb !== ca) return cb - ca;
+              return origCells.indexOf(a) - origCells.indexOf(b);
+            }).forEach(function (c) { grid.appendChild(c); });
+          } else {
+            origCells.forEach(function (c) { grid.appendChild(c); });
+          }
         }
 
         function renderAll() {
@@ -321,6 +373,7 @@ const caption = (it: AirtableImage): string | null =>
                 (sel[s.image] || (sel[s.image] = [])).push(s.name);
               });
               renderAll();
+              applySort();
             })
             .catch(function () {});
         }
@@ -332,8 +385,13 @@ const caption = (it: AirtableImage): string | null =>
           });
         });
 
-        only.addEventListener('change', function () {
-          document.body.classList.toggle('only-selected', only.checked);
+        sortSel.addEventListener('change', function () {
+          sortMode = sortSel.value;
+          applySort();
+        });
+        showSel.addEventListener('change', function () {
+          filterMin = parseInt(showSel.value, 10) || 0;
+          renderAll();
         });
 
         // ── Lightbox ──────────────────────────────────────────────
@@ -381,6 +439,7 @@ const caption = (it: AirtableImage): string | null =>
 
         renderWho();
         renderAll();
+        applySort();
         refresh();
       })();
     </script>
