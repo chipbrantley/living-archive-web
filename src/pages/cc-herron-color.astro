@@ -184,6 +184,7 @@ const caption = (it: AirtableImage): string | null =>
               <option value="1">Picked (1+)</option>
               <option value="2">Picked by 2+</option>
               <option value="3">Picked by 3+</option>
+              <option value="final">Final picks (CP Final)</option>
             </select>
           </label>
         </div>
@@ -252,6 +253,10 @@ const caption = (it: AirtableImage): string | null =>
         try { myName = localStorage.getItem('cc_name') || ''; } catch (e) {}
         var sortMode = 'number';
         var filterMin = 0;
+        var filterFinal = false;
+        // The reserved finalizer tag, matched forgivingly (case + spacing) so a
+        // stray space in "CP Final" doesn't drop images from the Final view.
+        function isFinal(n) { return n.replace(/\s+/g, '').toLowerCase() === 'cpfinal'; }
 
         var who = document.getElementById('cc-who');
         var stat = document.getElementById('cc-stat');
@@ -306,7 +311,8 @@ const caption = (it: AirtableImage): string | null =>
           if (count > 0) { badge.textContent = '★ ' + count; badge.style.display = ''; }
           else { badge.style.display = 'none'; }
           cell.classList.toggle('selected', count > 0);
-          cell.style.display = count >= filterMin ? '' : 'none';
+          var visible = filterFinal ? names.some(isFinal) : count >= filterMin;
+          cell.style.display = visible ? '' : 'none';
         }
 
         function renderStat() {
@@ -390,7 +396,12 @@ const caption = (it: AirtableImage): string | null =>
           applySort();
         });
         showSel.addEventListener('change', function () {
-          filterMin = parseInt(showSel.value, 10) || 0;
+          if (showSel.value === 'final') {
+            filterFinal = true;
+          } else {
+            filterFinal = false;
+            filterMin = parseInt(showSel.value, 10) || 0;
+          }
           renderAll();
         });
 
